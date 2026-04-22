@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🐱 Cat vs Dog · Neural Network Visualizer</title>
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+  <!-- Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.11.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo">
+        <div class="logo-icon">
+          <i class="fas fa-brain"></i>
+        </div>
+        <div>
+          <h1>Cat vs Dog Classifier</h1>
+          <p class="subtitle">Interactive Neural Network Education</p>
+        </div>
+      </div>
+      <div class="backend-status" id="backendStatus">
+        <i class="fas fa-microchip"></i>
+        <span id="backendText">Initializing...</span>
+      </div>
+    </header>
+
+    <!-- Dashboard Grid -->
+    <div class="dashboard">
+      <!-- Left Column: Training -->
+      <div class="column">
+        <div class="card">
+          <div class="card-header">
+            <h2><i class="fas fa-database"></i> Training Data</h2>
+            <button class="btn-icon" id="clearDataBtn" title="Clear all data"><i class="fas fa-trash-alt"></i></button>
+          </div>
+          <div class="card-body">
+            <div class="upload-group">
+              <label class="upload-label cat">
+                <i class="fas fa-cat"></i>
+                <span>Upload Cat Images</span>
+                <input type="file" id="catImages" accept="image/*" multiple>
+              </label>
+              <span class="file-count" id="catCount">0</span>
+            </div>
+            <div class="upload-group">
+              <label class="upload-label dog">
+                <i class="fas fa-dog"></i>
+                <span>Upload Dog Images</span>
+                <input type="file" id="dogImages" accept="image/*" multiple>
+              </label>
+              <span class="file-count" id="dogCount">0</span>
+            </div>
+            <button class="btn-primary" id="trainBtn" disabled>
+              <i class="fas fa-play"></i> Train Model
+            </button>
+            <div class="progress-container" id="trainingProgress" style="display: none;">
+              <div class="progress-header">
+                <span class="progress-label">Training Progress</span>
+                <span class="progress-percent" id="progressPercent">0%</span>
+              </div>
+              <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+              </div>
+              <div class="progress-text" id="progressText">Ready</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2><i class="fas fa-chart-line"></i> Training Metrics</h2>
+          </div>
+          <div class="card-body">
+            <div class="chart-wrapper">
+              <canvas id="lossChart"></canvas>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="accuracyChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Prediction & Analysis -->
+      <div class="column">
+        <div class="card">
+          <div class="card-header">
+            <h2><i class="fas fa-image"></i> Test Image</h2>
+          </div>
+          <div class="card-body">
+            <div class="test-upload-area">
+              <label class="upload-label test">
+                <i class="fas fa-cloud-upload-alt"></i>
+                <span>Choose Image to Classify</span>
+                <input type="file" id="testImage" accept="image/*">
+              </label>
+              <div class="preview-container" id="previewContainer" style="display: none;">
+                <img id="previewImage" alt="Preview">
+              </div>
+            </div>
+            <button class="btn-secondary" id="predictBtn" disabled>
+              <i class="fas fa-search"></i> Predict
+            </button>
+            <div class="prediction-result" id="predictionResult" style="display: none;">
+              <div class="prediction-class" id="predictionClass"></div>
+              <div class="confidence-bars">
+                <div class="bar-item">
+                  <span class="bar-label"><i class="fas fa-cat"></i> Cat</span>
+                  <div class="bar-bg"><div class="bar-fill cat" id="catBar"></div></div>
+                  <span class="bar-value" id="catPercent">0%</span>
+                </div>
+                <div class="bar-item">
+                  <span class="bar-label"><i class="fas fa-dog"></i> Dog</span>
+                  <div class="bar-bg"><div class="bar-fill dog" id="dogBar"></div></div>
+                  <span class="bar-value" id="dogPercent">0%</span>
+                </div>
+              </div>
+              <div class="feedback-buttons">
+                <button class="feedback-btn correct" id="feedbackCorrect"><i class="fas fa-check-circle"></i> Correct</button>
+                <button class="feedback-btn incorrect" id="feedbackIncorrect"><i class="fas fa-times-circle"></i> Incorrect</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2><i class="fas fa-table"></i> Validation Analysis</h2>
+          </div>
+          <div class="card-body">
+            <div class="metrics-grid">
+              <div class="metric-card">
+                <span class="metric-label">Accuracy</span>
+                <strong class="metric-value" id="valAcc">-</strong>
+              </div>
+              <div class="metric-card">
+                <span class="metric-label">Precision</span>
+                <strong class="metric-value" id="valPrec">-</strong>
+              </div>
+              <div class="metric-card">
+                <span class="metric-label">Recall</span>
+                <strong class="metric-value" id="valRecall">-</strong>
+              </div>
+              <div class="metric-card">
+                <span class="metric-label">F1 Score</span>
+                <strong class="metric-value" id="valF1">-</strong>
+              </div>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="confusionMatrix"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="card notes-panel">
+          <div class="card-header">
+            <h2><i class="fas fa-graduation-cap"></i> Learning Notes</h2>
+          </div>
+          <div class="card-body">
+            <div class="notes-content" id="notesContent">
+              <div class="note-placeholder">
+                <i class="fas fa-lightbulb"></i>
+                <p>Upload cat and dog images, then train the model. Notes will appear here explaining each step!</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom: Architecture Visualization -->
+    <div class="card full-width" id="visualizationSection">
+      <div class="card-header collapsible" id="archHeader">
+        <h2><i class="fas fa-project-diagram"></i> Neural Network Architecture & Live Activations</h2>
+        <i class="fas fa-chevron-down"></i>
+      </div>
+      <div class="card-body collapsible-content" id="archContent">
+        <div class="arch-summary" id="archSummary">Model not created yet.</div>
+        <div class="network-viz-container">
+          <div class="network-viz" id="networkViz"></div>
+          <svg class="connections-svg" id="connectionsSvg"></svg>
+        </div>
+        <div class="viz-controls">
+          <button class="btn-outline" id="replayVizBtn"><i class="fas fa-redo-alt"></i> Replay Animation</button>
+        </div>
+        <div class="viz-legend">
+          <span><span class="legend-dot input"></span> Input (Pixels)</span>
+          <span><span class="legend-dot conv"></span> Conv (Features)</span>
+          <span><span class="legend-dot dense"></span> Dense (Reasoning)</span>
+          <span><span class="legend-dot output"></span> Output (Decision)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom: Logs & Dataset Impact -->
+    <div class="card full-width">
+      <div class="card-header">
+        <h2><i class="fas fa-history"></i> Prediction Logs & Dataset Impact Analysis</h2>
+      </div>
+      <div class="card-body">
+        <div class="logs-analyzer-grid">
+          <div class="logs-section">
+            <h3>📋 Prediction History</h3>
+            <div class="logs-container" id="logsContainer">
+              <p class="empty-logs">No predictions yet. Upload a test image and click Predict.</p>
+            </div>
+            <button class="btn-outline btn-small" id="clearLogsBtn"><i class="fas fa-trash-alt"></i> Clear Logs</button>
+          </div>
+          <div class="analyzer-section">
+            <h3>📈 Dataset Size Impact</h3>
+            <p>Train models with increasing amounts of data to see how accuracy improves.</p>
+            <button class="btn-primary" id="analyzeDatasetBtn" disabled>
+              <i class="fas fa-chart-bar"></i> Run Analysis
+            </button>
+            <div class="analyzer-progress" id="analyzerProgress" style="display: none;">
+              <div class="progress-bar small"><div class="progress-fill" id="analyzerFill"></div></div>
+              <span id="analyzerStatus">Analyzing...</span>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="datasetImpactChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
